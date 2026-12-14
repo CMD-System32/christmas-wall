@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 圣诞留言墙</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --gold: #ffd86b;
+    --red: #e5484d;
+    --green: #2f8f5b;
+    --card: rgba(12, 28, 24, 0.82);
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    background: radial-gradient(ellipse at 50% 0%, #1b3a5c 0%, #0e2238 40%, #071522 75%, #040d16 100%);
+    color: #eaf4ff;
+    overflow-x: hidden;
+    min-height: 100vh;
+    position: relative;
+  }
+  /* 星空 */
+  #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .star {
+    position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%;
+    animation: twinkle var(--dur) ease-in-out infinite alternate;
+  }
+  @keyframes twinkle { from { opacity: .2; } to { opacity: 1; } }
+  /* 飘雪 */
+  #snow { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+  .flake {
+    position: absolute; top: -20px; color: #fff; opacity: .85;
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    0% { transform: translateY(-10vh) rotate(0deg); opacity: 0; }
+    10% { opacity: .9; }
+    100% { transform: translateY(110vh) rotate(360deg); opacity: .2; }
+  }
+  .wrap { position: relative; z-index: 2; max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { text-align: center; margin-bottom: 8px; }
+  header h1 {
+    font-size: clamp(28px, 5vw, 46px); letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff7a7f, var(--gold), #7fe0a8, #7ec8ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 30px rgba(255,216,107,.2);
+  }
+  header p { color: #9fb6cc; margin-top: 8px; font-size: 15px; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; margin-top: 18px; }
+  /* 树舞台 */
+  .stage {
+    flex: 1 1 60%; min-width: 0; position: relative;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 50% 85%, rgba(46,120,92,.25), transparent 60%);
+  }
+  .tree-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 20px 30px rgba(0,0,0,.45)); }
+  .star-top { transform-origin: 300px 40px; animation: spin 12s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bulb { animation: blink var(--bd) ease-in-out infinite alternate; }
+  @keyframes blink { from { opacity: .35; } to { opacity: 1; } }
+  .glow { animation: glow 2.4s ease-in-out infinite alternate; }
+  @keyframes glow { from { opacity: .7; } to { opacity: 1; } }
+  /* 留言吊牌 */
+  .tag {
+    position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+    background: var(--card); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 12px; padding: 8px 12px; max-width: 148px; min-width: 92px;
+    box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.04);
+    cursor: default; text-align: center; backdrop-filter: blur(4px);
+    animation: drop .6s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  @keyframes drop { from { opacity: 0; transform: translate(-50%, -160%) rotate(var(--rot,0deg)); } }
+  .tag::before {
+    content: ""; position: absolute; left: 50%; top: -16px; width: 1px; height: 16px;
+    background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,0));
+  }
+  .tag::after {
+    content: ""; position: absolute; left: 50%; top: -19px; width: 7px; height: 7px;
+    border: 1.5px solid var(--gold); border-radius: 50%; transform: translateX(-50%);
+    background: #0e2238;
+  }
+  .tag .who { color: var(--gold); font-size: 12px; font-weight: 700; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag .msg { color: #eaf4ff; font-size: 12px; line-height: 1.45; word-break: break-all; }
+  .tag .del {
+    position: absolute; top: -9px; right: -9px; width: 18px; height: 18px;
+    border-radius: 50%; background: #e5484d; color: #fff; font-size: 12px; line-height: 18px;
+    text-align: center; cursor: pointer; opacity: 0; transition: opacity .2s;
+  }
+  .tag:hover .del { opacity: 1; }
+  .tag:hover { z-index: 5; transform: translate(-50%,-50%) rotate(0) scale(1.12); }
+  /* 表单面板 */
+  .panel {
+    flex: 0 0 320px; width: 320px;
+    background: rgba(9, 24, 38, .72); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px; padding: 22px; backdrop-filter: blur(10px);
+    box-shadow: 0 18px 40px rgba(0,0,0,.35);
+  }
+  .panel h2 { font-size: 20px; margin-bottom: 4px; color: var(--gold); }
+  .panel .hint { font-size: 12px; color: #8fa8bf; margin-bottom: 16px; }
+  .panel label { display: block; font-size: 13px; color: #b9cade; margin: 12px 0 6px; }
+  .panel input[type=text], .panel textarea {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06);
+    color: #fff; font-size: 14px; font-family: inherit; resize: vertical; outline: none;
+    transition: border .2s;
+  }
+  .panel input[type=text]:focus, .panel textarea:focus { border-color: var(--gold); }
+  .panel textarea { min-height: 84px; }
+  .colors { display: flex; gap: 8px; margin-top: 4px; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform .15s; }
+  .swatch.sel { border-color: #fff; transform: scale(1.18); }
+  .actions { display: flex; gap: 10px; margin-top: 18px; }
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 10px;
+    font-size: 14px; font-weight: 600; padding: 11px 14px; transition: filter .2s, transform .1s;
+  }
+  button:active { transform: scale(.97); }
+  .btn-primary { flex: 1; background: linear-gradient(135deg, #2f8f5b, #46b277); color: #fff; box-shadow: 0 6px 16px rgba(47,143,91,.35); }
+  .btn-ghost { background: rgba(255,255,255,.08); color: #cfe0f0; }
+  button:hover { filter: brightness(1.1); }
+  .count { text-align: center; color: #8fa8bf; font-size: 12px; margin-top: 14px; }
+  .foot { text-align: center; color: #556e84; font-size: 12px; margin-top: 36px; }
+  @media (max-width: 860px) {
+    .layout { flex-direction: column; }
+    .panel { width: 100%; flex: none; }
+    .stage { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div id="snow"></div>
+
+<div class="wrap">
+  <header>
+    <h1>🎄 圣诞留言墙</h1>
+    <p>把你的祝福挂上这棵圣诞树，愿温暖与你相伴 ✨</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage" id="stage">
+      <svg class="tree-svg" viewBox="0 0 600 620" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff6c8" stop-opacity=".95"/>
+            <stop offset="100%" stop-color="#ffd86b" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="t1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3aa76d"/><stop offset="100%" stop-color="#1d6e45"/>
+          </linearGradient>
+          <linearGradient id="t2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2f9660"/><stop offset="100%" stop-color="#185b39"/>
+          </linearGradient>
+          <linearGradient id="t3" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#268252"/><stop offset="100%" stop-color="#12492f"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 树干 -->
+        <rect x="278" y="500" width="44" height="70" rx="6" fill="#6b4423"/>
+        <rect x="278" y="500" width="18" height="70" rx="6" fill="#7d5230" opacity=".6"/>
+        <!-- 雪地 -->
+        <ellipse cx="300" cy="572" rx="180" ry="26" fill="#eaf4ff" opacity=".92"/>
+        <ellipse cx="300" cy="578" rx="220" ry="20" fill="#cfe0ee" opacity=".55"/>
+
+        <!-- 三层树冠 -->
+        <polygon points="300,60 196,300 404,300" fill="url(#t3)"/>
+        <polygon points="300,190 168,430 432,430" fill="url(#t2)"/>
+        <polygon points="300,320 138,560 462,560" fill="url(#t1)"/>
+        <!-- 积雪盖 -->
+        <polygon points="300,60 268,142 300,128 332,142" fill="#eaf4ff" opacity=".85"/>
+        <polygon points="300,190 252,290 300,272 348,290" fill="#eaf4ff" opacity=".7"/>
+        <polygon points="300,320 236,438 300,418 364,438" fill="#eaf4ff" opacity=".6"/>
+
+        <!-- 顶部星星 -->
+        <circle cx="300" cy="46" r="40" fill="url(#starGlow)" class="glow"/>
+        <g class="star-top">
+          <polygon points="300,14 309,38 334,38 314,53 322,77 300,62 278,77 286,53 266,38 291,38" fill="#ffd86b" stroke="#fff2b8" stroke-width="1.5"/>
+        </g>
+
+        <!-- 彩灯（JS 生成） -->
+        <g id="bulbs"></g>
+      </svg>
+      <!-- 留言吊牌由 JS 绝对定位叠加 -->
+    </div>
+
+    <aside class="panel">
+      <h2>写下你的祝福</h2>
+      <div class="hint">留言会挂在这棵树上，并保存在你的浏览器里</div>
+      <label for="who">署名</label>
+      <input type="text" id="who" maxlength="12" placeholder="例如：小明" value="一位朋友">
+      <label for="msg">留言内容</label>
+      <textarea id="msg" maxlength="60" placeholder="写下一句温暖的祝福……"></textarea>
+      <label>吊牌颜色</label>
+      <div class="colors" id="colors"></div>
+      <div class="actions">
+        <button class="btn-primary" id="addBtn">挂上圣诞树</button>
+        <button class="btn-ghost" id="clearBtn">清空</button>
+      </div>
+      <div class="count" id="count">树上已有 0 条祝福</div>
+    </aside>
+  </div>
+
+  <div class="foot">Merry Christmas · 愿所有的美好都如约而至 🎁</div>
+</div>
+
+<script>
+(function(){
+  // ---------- 星空 ----------
+  const stars = document.getElementById('stars');
+  for (let i=0;i<140;i++){
+    const s=document.createElement('div'); s.className='star';
+    s.style.left=Math.random()*100+'%'; s.style.top=Math.random()*100+'%';
+    s.style.setProperty('--dur',(1.5+Math.random()*3)+'s');
+    const sz=(Math.random()<.15?3:2); s.style.width=s.style.height=sz+'px';
+    stars.appendChild(s);
+  }
+  // ---------- 飘雪 ----------
+  const snow=document.getElementById('snow');
+  const flakes=['❄','❅','❆','•'];
+  for (let i=0;i<60;i++){
+    const f=document.createElement('div'); f.className='flake';
+    f.textContent=flakes[Math.floor(Math.random()*flakes.length)];
+    f.style.left=Math.random()*100+'%';
+    const sz=8+Math.random()*16; f.style.fontSize=sz+'px';
+    f.style.animationDuration=(7+Math.random()*10)+'s';
+    f.style.animationDelay=(-Math.random()*15)+'s';
+    f.style.opacity=.4+Math.random()*.5;
+    snow.appendChild(f);
+  }
+  // ---------- 树上彩灯 ----------
+  const bulbs=document.getElementById('bulbs');
+  const lampColors=['#ffd86b','#ff6b6b','#7fe0a8','#7ec8ff','#ff9fdb'];
+  // 沿三层三角形边缘布点
+  function edgeLights(x1,y1,x2,y2,n){
+    for(let i=0;i<=n;i++){
+      const t=i/n, x=x1+(x2-x1)*t, y=y1+(y2-y1)*t;
+      const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r',4.2);
+      c.setAttribute('fill',lampColors[Math.floor(Math.random()*lampColors.length)]);
+      c.setAttribute('class','bulb');
+      c.style.setProperty('--bd',(0.7+Math.random()*1.6)+'s');
+      c.style.animationDelay=(-Math.random()*2)+'s';
+      bulbs.appendChild(c);
+    }
+  }
+  edgeLights(300,72,206,292,7);
+  edgeLights(300,72,394,292,7);
+  edgeLights(300,205,178,422,9);
+  edgeLights(300,205,422,422,9);
+  edgeLights(300,335,150,552,11);
+  edgeLights(300,335,450,552,11);
+
+  // ---------- 留言数据 ----------
+  const KEY='xmas_wall_messages_v1';
+  const palette=['#e5484d','#ffd86b','#2f8f5b','#4aa8ff','#b06bff'];
+  const defaults=[
+    {who:'Santa',msg:'愿你圣诞快乐，心愿都成真！',color:1},
+    {who:'小雪',msg:'今年也要闪闪发光呀 ✨',color:3},
+    {who:'阿哲',msg:'平安喜乐，万事胜意。',color:2},
+    {who:'Merry',msg:'和家人在一起就是最好的礼物 🎁',color:0},
+    {who:' Luna',msg:'新的一年，继续热爱生活。',color:4}
+  ];
+  function load(){
+    try{
+      const raw=localStorage.getItem(KEY);
+      if(raw){ const a=JSON.parse(raw); if(Array.isArray(a)) return a; }
+    }catch(e){}
+    return defaults.slice();
+  }
+  function save(a){
+    try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(e){}
+  }
+  let messages=load();
+
+  // ---------- 挂点坐标（相对舞台百分比，沿树冠分布） ----------
+  const anchors=[
+    // 交错排序: 让靠前的留言分散到整棵树, 而不是都堆在树顶
+    [50,15],[30,49],[70,49],[50,72],[34,33],[66,33],[28,63],[72,63],
+    [44,45],[56,45],[50,58],[41,79],[59,79],[36,40],[64,40],[50,28],
+    [33,55],[67,55],[43,66],[57,66],[50,38],[40,24],[60,24],[50,88]
+  ];
+  // ---------- 颜色选择 ----------
+  const colorsBox=document.getElementById('colors');
+  let selColor=1;
+  palette.forEach((c,i)=>{
+    const sw=document.createElement('div');
+    sw.className='swatch'+(i===selColor?' sel':'');
+    sw.style.background=c; sw.title=c;
+    sw.onclick=()=>{ selColor=i; [...colorsBox.children].forEach((el,j)=>el.classList.toggle('sel',j===selColor)); };
+    colorsBox.appendChild(sw);
+  });
+
+  // ---------- 渲染树上吊牌 ----------
+  const stage=document.getElementById('stage');
+  function render(){
+    stage.querySelectorAll('.tag').forEach(el=>el.remove());
+    messages.forEach((m,i)=>{
+      const a=anchors[i%anchors.length];
+      const tag=document.createElement('div'); tag.className='tag';
+      tag.style.left=a[0]+'%'; tag.style.top=a[1]+'%';
+      tag.style.setProperty('--rot',((i%5)-2)*3+'deg');
+      tag.style.borderColor=palette[m.color%palette.length];
+
+      const who=document.createElement('div'); who.className='who';
+      who.style.color=palette[m.color%palette.length];
+      who.textContent='🎅 '+m.who;
+      const msg=document.createElement('div'); msg.className='msg'; msg.textContent=m.msg;
+      const del=document.createElement('div'); del.className='del'; del.textContent='×';
+      del.title='删除这条留言';
+      del.onclick=(e)=>{ e.stopPropagation(); if(confirm('删除 '+m.who+' 的留言？')){ messages.splice(i,1); save(messages); render(); } };
+
+      tag.appendChild(who); tag.appendChild(msg); tag.appendChild(del);
+      stage.appendChild(tag);
+    });
+    document.getElementById('count').textContent='树上已有 '+messages.length+' 条祝福';
+  }
+
+  // ---------- 交互 ----------
+  document.getElementById('addBtn').onclick=()=>{
+    const who=document.getElementById('who').value.trim()||'匿名朋友';
+    const msg=document.getElementById('msg').value.trim();
+    if(!msg){ alert('先写点祝福内容吧～'); return; }
+    messages.push({who,msg,color:selColor});
+    save(messages);
+    document.getElementById('msg').value='';
+    render();
+  };
+  document.getElementById('clearBtn').onclick=()=>{
+    if(messages.length===0){ return; }
+    if(confirm('确定清空树上所有留言吗？')){ messages=[]; save(messages); render(); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
