@@ -112,6 +112,10 @@
       animation:glowp 2.2s ease-in-out infinite alternate}
   @keyframes glowp{to{box-shadow:0 12px 36px rgba(240,75,120,.7),inset 0 1px 0 rgba(255,255,255,.4)}}
   .main-btn:active{transform:scale(.98)}
+  .ghost-btn{width:100%;margin-top:10px;padding:12px;border-radius:26px;font-size:14px;font-weight:700;
+    color:#ffe0a3;background:rgba(255,217,138,.1);border:1px solid rgba(255,217,138,.38);cursor:pointer;
+    font-family:inherit;letter-spacing:.5px}
+  .ghost-btn:active{transform:scale(.98)}
   /* 底部导航 */
   .tabbar{display:flex;justify-content:space-around;margin-top:16px;padding-top:10px;
       border-top:1px solid rgba(255,255,255,.1)}
@@ -236,6 +240,7 @@
       <b>1</b> 种一棵树 <i>·</i> <b>2</b> 朋友来挂祝福 <i>·</i> <b>3</b> 平安夜一起拆开
     </div>
     <button class="main-btn" id="mainBtn">🎄 种一棵我的圣诞树</button>
+    <button class="ghost-btn" id="posterBtn">生成分享海报（含二维码）</button>
     <div class="hint" id="hint"></div>
 
     <div class="tabbar">
@@ -252,6 +257,7 @@
 <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="qrcode.min.js"></script>
 <script>
 /* ============ 配置区 ============
    多人共享：填入 Supabase 项目的 URL 和 anon key 即可。
@@ -458,6 +464,117 @@ function share(){
   else toast('复制地址栏链接发给朋友');
 }
 
+
+/* ============ 分享海报（Canvas） ============ */
+function posterURL(){ return location.origin + location.pathname + '?tree=' + encodeURIComponent(treeId); }
+function roundRect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function buildPoster(){
+  const W=750,H=1180,s=0.8,cx=375,top=200;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d');
+  // 背景
+  const bg=g.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#17355b');bg.addColorStop(.55,'#0e2341');bg.addColorStop(1,'#071426');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  // 星星
+  for(let i=0;i<160;i++){const x=Math.random()*W,y=Math.random()*H*.75,r=Math.random()*1.8+.4;
+    g.globalAlpha=Math.random()*.7+.25;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+  g.globalAlpha=1;
+  // 飘雪
+  for(let i=0;i<90;i++){const x=Math.random()*W,y=Math.random()*H,r=Math.random()*2.2+.8;
+    g.globalAlpha=Math.random()*.45+.15;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+  g.globalAlpha=1;
+  // 标题
+  g.textAlign='center';
+  const tg=g.createLinearGradient(0,70,0,140);
+  tg.addColorStop(0,'#fff6d8');tg.addColorStop(.6,'#ffcf6e');tg.addColorStop(1,'#e89b3c');
+  g.fillStyle=tg;
+  g.font='900 55px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+  g.fillText('种一棵你的圣诞树',cx,120);
+  g.fillStyle='rgba(255,224,163,.85)';
+  g.font='600 20px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillText('M E R R Y   C H R I S T M A S',cx,168);
+  // 树
+  const P=(x,y)=>[cx+(x-300)*s, top+(y-70)*s];
+  function tri(a,b,c,fill){g.beginPath();g.moveTo(...P(...a));g.lineTo(...P(...b));g.lineTo(...P(...c));g.closePath();g.fillStyle=fill;g.fill();}
+  tri([300,70],[214,300],[386,300],'#2b8450');
+  tri([300,210],[178,450],[422,450],'#35965c');
+  tri([300,350],[140,590],[460,590],'#3fa86a');
+  // 树干
+  g.fillStyle='#6e4426';
+  const t0=P(282,520), t1=P(318,598);
+  g.fillRect(t0[0],t0[1],t1[0]-t0[0],t1[1]-t0[1]);
+  // 雪地
+  g.fillStyle='rgba(220,234,246,.9)';
+  g.beginPath();g.ellipse(cx, top+(600-70)*s, 200*s+55, 26,0,0,7);g.fill();
+  // 彩灯
+  const cols=['#ffd86b','#ff6b6b','#7fe0a8','#7ec8ff','#ff9fdb'];
+  const lights=[[300,90],[240,270],[360,270],[300,250],[200,420],[400,420],[300,390],[165,560],[435,560],[300,530],[250,350],[350,350]];
+  lights.forEach((p,i)=>{const q=P(p[0],p[1]);g.fillStyle=cols[i%cols.length];
+    g.beginPath();g.arc(q[0],q[1],8,0,7);g.fill();
+    g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.arc(q[0]-2,q[1]-2,3,0,7);g.fill();});
+  // 星
+  const starC=P(300,52), sr=46*s;
+  g.fillStyle='#ffd86b';
+  g.beginPath();
+  for(let i=0;i<10;i++){const ang=-Math.PI/2+i*Math.PI/5;const rad=i%2?sr*.48:sr;
+    const x=starC[0]+Math.cos(ang)*rad,y=starC[1]+Math.sin(ang)*rad;
+    i?g.lineTo(x,y):g.moveTo(x,y);}
+  g.closePath();g.fill();
+  g.strokeStyle='#fff4c8';g.lineWidth=2;g.stroke();
+  // 文字
+  const title=(tree&&tree.title)||'我们的圣诞树';
+  const owner=(tree&&tree.owner)||'朋友';
+  g.fillStyle='#ffffff';
+  g.font='800 40px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillText('「'+title+'」',cx,740);
+  g.fillStyle='#ffd98a';
+  g.font='600 22px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillText('主人的圣诞树 · '+owner,cx,782);
+  // 倒计时
+  const end=new Date(CFG.UNLOCK).getTime(), now=Date.now();
+  const days=Math.max(0,Math.ceil((end-now)/86400000));
+  g.fillStyle='#cfe0f0';
+  g.font='600 22px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillText(now>=end?'平安夜 20:00 祝福已开启':'距平安夜 20:00 拆信还剩 '+days+' 天',cx,824);
+  // 二维码
+  const qs=210, qx=cx-qs/2, qy=855, pad=16;
+  const qr=qrcode(0,'M'); qr.addData(posterURL()); qr.make();
+  const n=qr.getModuleCount(), inner=qs-pad*2, cell=inner/n;
+  g.fillStyle='#fff';
+  roundRect(g,qx,qy,qs,qs,22);g.fill();
+  g.fillStyle='#0b1c36';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(qr.isDark(r,c))
+    g.fillRect(qx+pad+c*cell, qy+pad+r*cell, cell+0.4, cell+0.4);
+  // 说明
+  g.fillStyle='#ffe0a3';
+  g.font='700 26px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillText('扫一扫，来给这棵树挂祝福',cx,1118);
+  g.fillStyle='rgba(160,185,210,.9)';
+  g.font='400 18px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillText('平安夜 20:00 一起拆开 · 每人都能种一棵属于自己的树',cx,1152);
+  return cv;
+}
+function openPoster(){
+  if(!treeId){ toast('先种一棵树，再生成你的专属海报'); return; }
+  if(!tree){ toast('树还在加载中，稍等一下'); return; }
+  const cv=buildPoster();
+  const data=cv.toDataURL('image/png');
+  window._posterData=data;
+  openSheet(`<h2>分享海报</h2>
+    <div class="sub">把这张海报发给朋友，扫码就能来挂祝福</div>
+    <div style="display:flex;justify-content:center"><img src="${data}" style="width:100%;max-width:340px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)"></div>
+    <div class="btns"><button class="b-cancel" onclick="closeSheet()">关闭</button>
+      <button class="b-go" onclick="savePoster()">保存海报</button></div>`);
+}
+function savePoster(){
+  const a=document.createElement('a');
+  a.href=window._posterData||'';
+  a.download='圣诞树海报_'+(treeId||'xmas')+'.png';
+  document.body.appendChild(a);a.click();a.remove();
+  toast('海报已保存');
+}
+
 /* ============ 音乐（Web Audio 合成，无需外部文件） ============ */
 (function music(){
   let ctx,playing=false,timer,idx=0;
@@ -512,6 +629,7 @@ async function init(){
     hint.textContent=ONLINE?'每人种一棵树，把链接发给朋友即可一起挂祝福':'当前为单机预览模式（数据只存本机）。填入 Supabase 配置即可多人共享。';
   }
 }
+document.getElementById('posterBtn').onclick = openPoster;
 init();
 </script>
 </body>
