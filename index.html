@@ -60,15 +60,6 @@
       text-shadow:0 3px 12px rgba(255,170,60,.25);margin:2px 0 12px}
   .count{margin:0 auto 8px;background:rgba(8,20,38,.55);border:1px solid rgba(255,215,140,.3);
       border-radius:20px;padding:7px 16px;font-size:13px;color:#ffe0a3;letter-spacing:.5px}
-  /* 音乐播放器 */
-  .music{align-self:flex-start;background:rgba(236,244,252,.9);color:#1a2a3a;
-      border-radius:16px;padding:9px 14px;display:flex;align-items:center;gap:10px;
-      box-shadow:0 8px 24px rgba(0,0,0,.3);margin:2px 0 6px;min-width:210px}
-  .note{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#37d37a,#1aa85c);
-      display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff}
-  .music .t{flex:1;line-height:1.35}
-  .music .t b{font-size:13px}.music .t span{font-size:11px;color:#5a6b7a}
-  .music .ctrl{display:flex;gap:10px;font-size:13px;color:#2a3a4a;cursor:pointer}
   /* 树舞台 */
   .stage{position:relative;width:100%;margin:2px auto 0;flex:1;min-height:400px}
   .tree-wrap{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
@@ -177,19 +168,13 @@
   <div class="content">
     <div class="topbar">
       <div class="ib" title="返回首页" onclick="goHome()">🏠</div>
-      <div class="ib" title="我种过的树" onclick="openMyTrees()">👤</div>
+      <div class="ib" title="我的树" onclick="gotoMyTree()">👤</div>
       <div class="ib" title="生成海报（带二维码）" onclick="openPoster()">🎁</div>
       <div class="ib" title="分享链接" onclick="share()">↗</div>
     </div>
 
     <h1>种一棵你的圣诞树</h1>
     <div class="count" id="count">距平安夜 20:00 拆信还剩 — 天</div>
-
-    <div class="music">
-      <div class="note" id="note">🎵</div>
-      <div class="t"><b>Christmas Is You</b><br><span id="mstate">播放</span></div>
-      <div class="ctrl"><span id="playBtn">⏸</span><span id="nextBtn">⏭</span></div>
-    </div>
 
     <div class="stage">
       <div class="tree-wrap">
@@ -275,7 +260,7 @@ const CFG = {
 /* ============ 存储层：Supabase / localStorage ============ */
 const ONLINE = !!(CFG.URL && CFG.KEY);
 const LS_TREES = 'xmas_trees_v2', LS_ORNS = 'xmas_orns_v2';
-const LS_BLESSED = 'xmas_blessed_v1', LS_MY = 'xmas_my_trees_v1';
+const LS_BLESSED = 'xmas_blessed_v1', LS_MY = 'xmas_my_tree_v1';
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}}
 function lsSet(k,v){localStorage.setItem(k,JSON.stringify(v))}
 function uid(){return Math.random().toString(36).slice(2,8).toUpperCase()}
@@ -321,8 +306,8 @@ const ANCHORS = [
 ];
 function hasBlessed(tid){return lsGet(LS_BLESSED).includes(tid)}
 function markBlessed(tid){const a=lsGet(LS_BLESSED);if(!a.includes(tid)){a.push(tid);lsSet(LS_BLESSED,a)}}
-function myTrees(){return lsGet(LS_MY)}
-function addMyTree(t){const a=lsGet(LS_MY);a.push(t);lsSet(LS_MY,a)}
+function myTree(){try{const v=localStorage.getItem(LS_MY);return v?JSON.parse(v):null}catch(e){return null}}
+function setMyTree(t){localStorage.setItem(LS_MY,JSON.stringify(t))}
 
 /* ============ 场景：星空 + 飘雪 ============ */
 (function scene(){
@@ -419,11 +404,13 @@ function plantSheet(){
     <div class="hint">树名自动取「你的名字 + 的圣诞树」；祝福统一在平安夜 20:00 自动拆封</div>`);
 }
 async function doPlant(){
+  const mine=myTree();
+  if(mine&&mine.id){toast('你已经种过一棵树啦');location.href=location.pathname+'?tree='+mine.id;return}
   const owner=document.getElementById('f_owner').value.trim()||'我';
   const title=owner+'的圣诞树';
   const id=uid();
   await DB.createTree({id,title,owner,unlock:CFG.UNLOCK,created_at:new Date().toISOString()});
-  addMyTree({id,owner,created_at:new Date().toISOString()});
+  setMyTree({id,owner});
   location.href=location.pathname+'?tree='+id;
 }
 
@@ -474,14 +461,10 @@ function share(){
   else toast('复制地址栏链接发给朋友');
 }
 function goHome(){location.href=location.pathname}
-function openMyTrees(){
-  const list=myTrees();
-  if(!list.length){toast('你还没种过树，点下方按钮种一棵吧');return}
-  openSheet(`<h2>🌲 我种过的树</h2>
-    <div class="sub">点进去继续分享、看祝福</div>
-    ${list.map(t=>`<div class="mytree" onclick="location.href=location.pathname+'?tree=${encodeURIComponent(t.id)}'">
-      <span class="mi">🎄</span><div><b>${esc(t.owner||'我')}的圣诞树</b><i>编号 ${esc(t.id)}</i></div></div>`).join('')}
-    <div class="btns"><button class="b-cancel" onclick="closeSheet()">关闭</button></div>`);
+function gotoMyTree(){
+  const t=myTree();
+  if(t&&t.id){location.href=location.pathname+'?tree='+encodeURIComponent(t.id)}
+  else toast('你还没种过树，点下方按钮种一棵吧');
 }
 
 
@@ -595,51 +578,34 @@ function savePoster(){
   toast('海报已保存');
 }
 
-/* ============ 音乐（Web Audio 合成，无需外部文件） ============ */
-(function music(){
-  let ctx,playing=false,timer,idx=0;
-  const songs=[
-    {name:'Jingle Bells',notes:[659,659,659,659,659,659,659,784,523,587,659,0,698,698,698,698,698,659,659,659,587,587,659,587,0,784]},
-    {name:'We Wish You A Merry Christmas',notes:[523,659,659,698,659,587,523,523,587,659,587,587,523,0,587,587,587,659,523,587,659,698,659,587,0]}
-  ];
-  function beep(f){if(!f)return;const o=ctx.createOscillator(),g=ctx.createGain();
-    o.type='triangle';o.frequency.value=f;g.gain.value=.0001;o.connect(g);g.connect(ctx.destination);
-    const t=ctx.currentTime;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.02);
-    g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.start(t);o.stop(t+.3)}
-  function play(){
-    if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
-    const s=songs[idx];let i=0;
-    document.querySelector('.music .t b').textContent=s.name;
-    timer=setInterval(()=>{beep(s.notes[i%s.notes.length]);i++},300);
-    playing=true;document.getElementById('mstate').textContent='播放中';
-    document.getElementById('playBtn').textContent='⏸';document.getElementById('note').textContent='🎶';
-  }
-  function stop(){clearInterval(timer);playing=false;document.getElementById('mstate').textContent='已暂停';
-    document.getElementById('playBtn').textContent='▶';document.getElementById('note').textContent='🎵'}
-  document.getElementById('playBtn').onclick=()=>{playing?stop():play()};
-  document.getElementById('nextBtn').onclick=()=>{idx=(idx+1)%songs.length;stop();play()};
-  document.querySelector('.music').onclick=e=>{if(e.target.closest('.ctrl'))return;playing?stop():play()};
-})();
-
 /* ============ 初始化 ============ */
 async function init(){
   tick();
   const btn=document.getElementById('mainBtn'), hint=document.getElementById('hint');
+  const mine=myTree();
   if(treeId){
     tree=await DB.getTree(treeId);
     if(tree&&tree.unlock)CFG.UNLOCK=tree.unlock;
     tick();
     orns=await DB.getOrns(treeId);
     renderOrns();
-    if(hasBlessed(treeId)){
+    const isMine=mine&&mine.id===treeId;
+    if(isMine){
+      btn.textContent='📤 分享链接，邀请朋友挂祝福';
+      btn.onclick=share;
+      hint.textContent='这是你的圣诞树 · 共 '+orns.length+' 份祝福 · 把链接发给朋友，他们就能来挂祝福';
+    }else if(hasBlessed(treeId)){
       btn.textContent='✅ 你已经挂过祝福啦';
       btn.onclick=()=>toast('每人只能挂一份祝福哦');
+      hint.textContent='这是「'+(tree?esc(tree.title):'朋友')+'」的圣诞树 · 共 '+orns.length+' 份祝福';
     }else{
       btn.textContent='🎁 我来挂个祝福';
       btn.onclick=blessSheet;
+      hint.textContent='这是「'+(tree?esc(tree.title):'朋友')+'」的圣诞树 · 共 '+orns.length+' 份祝福 · 链接可分享给更多朋友';
     }
-    hint.textContent='这是「'+(tree?esc(tree.title):'朋友')+'」的圣诞树 · 共 '+orns.length+' 份祝福 · 链接可分享给更多朋友';
   }else{
+    // 已种过树 → 自动进入自己的树
+    if(mine&&mine.id){location.href=location.pathname+'?tree='+encodeURIComponent(mine.id);return}
     // 首页展示示例树
     orns=[
       {icon:'💗',label:'怦然心动',message:'愿我们一直心动下去',color:'#e5484d'},
@@ -651,7 +617,7 @@ async function init(){
     ].map((o,i)=>Object.assign({tree_id:'demo',created_at:new Date().toISOString()},o));
     renderOrns();
     btn.onclick=plantSheet;
-    hint.textContent=ONLINE?'每人种一棵树，把链接发给朋友即可一起挂祝福':'当前为单机预览模式（数据只存本机）。填入 Supabase 配置即可多人共享。';
+    hint.textContent=ONLINE?'每人只能种一棵树，把链接发给朋友即可一起挂祝福':'当前为单机预览模式（数据只存本机）。填入 Supabase 配置即可多人共享。';
   }
 }
 document.getElementById('posterBtn').onclick = openPoster;
