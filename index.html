@@ -83,6 +83,13 @@
   .orn .nm{margin-top:3px;background:rgba(8,20,38,.82);border:1px solid rgba(255,255,255,.22);
       border-radius:12px;padding:2px 8px;font-size:11px;white-space:nowrap;max-width:96px;
       overflow:hidden;text-overflow:ellipsis}
+  .orn .meta{margin-top:2px;background:rgba(255,207,110,.16);border:1px solid rgba(255,207,110,.4);
+      border-radius:10px;padding:1px 7px;font-size:10px;color:#ffe0a3;white-space:nowrap}
+  .chk{display:flex;align-items:center;gap:8px;font-size:14px;color:#ffd98a;margin:10px 0 4px;cursor:pointer}
+  .chk input{width:18px;height:18px;accent-color:#ffcf6e}
+  .clue{text-align:center;margin:10px 0 2px;padding:10px;border-radius:12px;
+      background:rgba(255,207,110,.12);border:1px dashed rgba(255,207,110,.5);
+      font-size:16px;color:#ffe0a3;letter-spacing:1px}
   /* 圣诞老人 */
   .santa{position:absolute;left:2px;bottom:2px;font-size:56px;z-index:5;
       filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));animation:bob 3s ease-in-out infinite}
@@ -367,6 +374,11 @@ function renderOrns(){
     if(!un){const lk=document.createElement('span');lk.className='lock';lk.textContent='🔒';badge.appendChild(lk)}
     const nm=document.createElement('div');nm.className='nm';nm.textContent=o.label||'神秘朋友';
     el.appendChild(badge);el.appendChild(nm);
+    if(!un){
+      const meta=document.createElement('div');meta.className='meta';
+      meta.textContent=wordCount(o.message)+'字'+(o.hint?' · 线索「'+o.hint+'」':'');
+      el.appendChild(meta);
+    }
     el.style.pointerEvents='auto';
     el.onclick=()=>showOrn(o,i);
     box.appendChild(el);
@@ -383,7 +395,8 @@ function showOrn(o,i){
   const un=unlocked();
   if(!un){
     openSheet(`<h2>🔒 一份等待拆开的祝福</h2>
-      <div class="sub">来自 ${esc(o.label||'神秘朋友')}</div>
+      <div class="sub">来自 ${esc(o.label||'神秘朋友')} · 写了 ${wordCount(o.message)} 个字</div>
+      ${o.hint?`<div class="clue">🔍 线索：${esc(o.hint)}</div>`:''}
       <div class="reveal"><div class="big">🎁</div>
       <div class="seal">这份祝福被封印了<br>平安夜 20:00 会自动拆开<br>到时候再来看看吧 ✨</div></div>
       <div class="btns"><button class="b-go" onclick="closeSheet()">好的，耐心等待</button></div>`);
@@ -426,6 +439,7 @@ function blessSheet(){
     <label>你的署名</label><input id="g_label" maxlength="12" placeholder="例如：小明" value="朋友">
     <label>祝福内容（平安夜拆封后可见）</label>
     <textarea id="g_msg" maxlength="120" placeholder="写下一句祝福……"></textarea>
+    <label class="chk"><input type="checkbox" id="g_hint"> 给点线索（随机展示 1-2 个字）</label>
     <div class="btns"><button class="b-cancel" onclick="closeSheet()">取消</button>
       <button class="b-go" onclick="doBless()">挂上圣诞树</button></div>`);
   document.querySelectorAll('#icons .icopt').forEach(el=>{
@@ -439,7 +453,9 @@ async function doBless(){
   const label=document.getElementById('g_label').value.trim()||'神秘朋友';
   const message=document.getElementById('g_msg').value.trim();
   if(!message){toast('先写点祝福内容吧');return}
-  const o={tree_id:treeId,icon,label,message,color:COLORS[orns.length%COLORS.length],
+  const giveHint=document.getElementById('g_hint').checked;
+  const hint=giveHint?pickHint(message):'';
+  const o={tree_id:treeId,icon,label,message,hint,color:COLORS[orns.length%COLORS.length],
     created_at:new Date().toISOString()};
   await DB.addOrn(o);orns.push(o);markBlessed(treeId);renderOrns();closeSheet();toast('祝福已挂上树 🎉');
   const btn=document.getElementById('mainBtn');
@@ -449,6 +465,15 @@ async function doBless(){
 
 /* ============ 工具 ============ */
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function wordCount(s){return String(s||'').trim().length}
+function pickHint(msg){
+  const clean=String(msg||'').replace(/\s/g,'');
+  if(!clean) return '';
+  const len=Math.min(2,clean.length);
+  const take=1+Math.floor(Math.random()*len);
+  const start=Math.floor(Math.random()*(clean.length-take+1));
+  return clean.slice(start,start+take);
+}
 function localVal(iso){
   const d=new Date(iso),p=n=>String(n).padStart(2,'0');
   return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
