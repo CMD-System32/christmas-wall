@@ -167,6 +167,7 @@
 
   <div class="content">
     <div class="topbar">
+      <div class="ib" title="返回上一页" onclick="goBack()">←</div>
       <div class="ib" title="返回首页" onclick="goHome()">🏠</div>
       <div class="ib" title="我的树" onclick="gotoMyTree()">👤</div>
       <div class="ib" title="生成海报（带二维码）" onclick="openPoster()">🎁</div>
@@ -459,6 +460,10 @@ function share(){
   if(navigator.share){navigator.share({title:'种一棵你的圣诞树',url}).catch(()=>{})}
   else if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>toast('链接已复制，发给朋友吧'))}
   else toast('复制地址栏链接发给朋友');
+}
+function goBack(){
+  if(history.length>1){history.back()}
+  else{location.href=location.pathname}
 }
 function goHome(){location.href=location.pathname}
 function gotoMyTree(){
