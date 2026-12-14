@@ -112,10 +112,15 @@
       animation:glowp 2.2s ease-in-out infinite alternate}
   @keyframes glowp{to{box-shadow:0 12px 36px rgba(240,75,120,.7),inset 0 1px 0 rgba(255,255,255,.4)}}
   .main-btn:active{transform:scale(.98)}
-  .ghost-btn{width:100%;margin-top:10px;padding:12px;border-radius:26px;font-size:14px;font-weight:700;
-    color:#ffe0a3;background:rgba(255,217,138,.1);border:1px solid rgba(255,217,138,.38);cursor:pointer;
-    font-family:inherit;letter-spacing:.5px}
+  .ghost-btn{width:100%;margin-top:10px;padding:13px;border-radius:26px;font-size:15px;font-weight:800;
+    color:#5a3a0a;background:linear-gradient(135deg,#ffe0a3,#ffcf6e);border:none;cursor:pointer;
+    font-family:inherit;letter-spacing:.5px;box-shadow:0 6px 18px rgba(255,207,110,.28)}
   .ghost-btn:active{transform:scale(.98)}
+  .mytree{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,217,138,.25);border-radius:12px;padding:12px;margin:8px 0;cursor:pointer}
+  .mytree .mi{font-size:26px}
+  .mytree b{color:#ffe0a3;font-size:15px;display:block}
+  .mytree i{color:#8fb0cc;font-size:12px;font-style:normal}
   /* 底部导航 */
   .tabbar{display:flex;justify-content:space-around;margin-top:16px;padding-top:10px;
       border-top:1px solid rgba(255,255,255,.1)}
@@ -171,11 +176,10 @@
 
   <div class="content">
     <div class="topbar">
-      <div class="ib" title="返回" onclick="toast('这是你的圣诞树小屋')">‹</div>
-      <div class="ib" title="我的" onclick="toast('我的树')">👤</div>
-      <div class="ib" title="礼物" onclick="toast('礼物盒功能')">🎁</div>
-      <div class="ib" title="好友" onclick="toast('分享链接给好友即可挂祝福')">👥</div>
-      <div class="ib" title="分享" onclick="share()">↗</div>
+      <div class="ib" title="返回首页" onclick="goHome()">🏠</div>
+      <div class="ib" title="我种过的树" onclick="openMyTrees()">👤</div>
+      <div class="ib" title="生成海报（带二维码）" onclick="openPoster()">🎁</div>
+      <div class="ib" title="分享链接" onclick="share()">↗</div>
     </div>
 
     <h1>种一棵你的圣诞树</h1>
@@ -240,7 +244,7 @@
       <b>1</b> 种一棵树 <i>·</i> <b>2</b> 朋友来挂祝福 <i>·</i> <b>3</b> 平安夜一起拆开
     </div>
     <button class="main-btn" id="mainBtn">🎄 种一棵我的圣诞树</button>
-    <button class="ghost-btn" id="posterBtn">生成分享海报（含二维码）</button>
+    <button class="ghost-btn" id="posterBtn">📱 生成分享海报（带二维码）</button>
     <div class="hint" id="hint"></div>
 
     <div class="tabbar">
@@ -271,6 +275,7 @@ const CFG = {
 /* ============ 存储层：Supabase / localStorage ============ */
 const ONLINE = !!(CFG.URL && CFG.KEY);
 const LS_TREES = 'xmas_trees_v2', LS_ORNS = 'xmas_orns_v2';
+const LS_BLESSED = 'xmas_blessed_v1', LS_MY = 'xmas_my_trees_v1';
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}}
 function lsSet(k,v){localStorage.setItem(k,JSON.stringify(v))}
 function uid(){return Math.random().toString(36).slice(2,8).toUpperCase()}
@@ -314,6 +319,10 @@ const ANCHORS = [
   [24,50],[40,49],[60,49],[76,50],[32,62],[50,60],[68,62],
   [20,72],[40,72],[60,72],[80,72],[35,83],[50,82],[65,83]
 ];
+function hasBlessed(tid){return lsGet(LS_BLESSED).includes(tid)}
+function markBlessed(tid){const a=lsGet(LS_BLESSED);if(!a.includes(tid)){a.push(tid);lsSet(LS_BLESSED,a)}}
+function myTrees(){return lsGet(LS_MY)}
+function addMyTree(t){const a=lsGet(LS_MY);a.push(t);lsSet(LS_MY,a)}
 
 /* ============ 场景：星空 + 飘雪 ============ */
 (function scene(){
@@ -404,24 +413,22 @@ function showOrn(o,i){
 function plantSheet(){
   openSheet(`<h2>🎄 种一棵我的圣诞树</h2>
     <div class="sub">种好后把链接发给朋友，他们就能来挂祝福</div>
-    <label>树的名字</label><input id="f_title" maxlength="16" placeholder="例如：我们的圣诞树" value="我们的圣诞树">
-    <label>主人署名</label><input id="f_owner" maxlength="12" placeholder="你的名字" value="我">
-    <label>祝福拆封时间</label><input id="f_unlock" type="datetime-local" value="${localVal(CFG.UNLOCK)}">
+    <label>你的署名</label><input id="f_owner" maxlength="12" placeholder="你的名字" value="我">
     <div class="btns"><button class="b-cancel" onclick="closeSheet()">取消</button>
       <button class="b-go" onclick="doPlant()">种下圣诞树</button></div>
-    <div class="hint">默认平安夜 20:00 拆封，你也可以自己改时间</div>`);
+    <div class="hint">树名自动取「你的名字 + 的圣诞树」；祝福统一在平安夜 20:00 自动拆封</div>`);
 }
 async function doPlant(){
-  const title=document.getElementById('f_title').value.trim()||'我们的圣诞树';
   const owner=document.getElementById('f_owner').value.trim()||'我';
-  const uv=document.getElementById('f_unlock').value;
-  const unlock=uv?new Date(uv).toISOString():CFG.UNLOCK;
+  const title=owner+'的圣诞树';
   const id=uid();
-  await DB.createTree({id,title,owner,unlock,created_at:new Date().toISOString()});
+  await DB.createTree({id,title,owner,unlock:CFG.UNLOCK,created_at:new Date().toISOString()});
+  addMyTree({id,owner,created_at:new Date().toISOString()});
   location.href=location.pathname+'?tree='+id;
 }
 
 function blessSheet(){
+  if(hasBlessed(treeId)){toast('你已经挂过祝福啦，每人只能挂一份');return}
   const example=orns.length?orns[orns.length-1]:null;
   let sel=0;
   openSheet(`<h2>🎁 挂上一份祝福</h2>
@@ -446,7 +453,10 @@ async function doBless(){
   if(!message){toast('先写点祝福内容吧');return}
   const o={tree_id:treeId,icon,label,message,color:COLORS[orns.length%COLORS.length],
     created_at:new Date().toISOString()};
-  await DB.addOrn(o);orns.push(o);renderOrns();closeSheet();toast('祝福已挂上树 🎉');
+  await DB.addOrn(o);orns.push(o);markBlessed(treeId);renderOrns();closeSheet();toast('祝福已挂上树 🎉');
+  const btn=document.getElementById('mainBtn');
+  btn.textContent='✅ 你已经挂过祝福啦';
+  btn.onclick=()=>toast('每人只能挂一份祝福哦');
 }
 
 /* ============ 工具 ============ */
@@ -462,6 +472,16 @@ function share(){
   if(navigator.share){navigator.share({title:'种一棵你的圣诞树',url}).catch(()=>{})}
   else if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>toast('链接已复制，发给朋友吧'))}
   else toast('复制地址栏链接发给朋友');
+}
+function goHome(){location.href=location.pathname}
+function openMyTrees(){
+  const list=myTrees();
+  if(!list.length){toast('你还没种过树，点下方按钮种一棵吧');return}
+  openSheet(`<h2>🌲 我种过的树</h2>
+    <div class="sub">点进去继续分享、看祝福</div>
+    ${list.map(t=>`<div class="mytree" onclick="location.href=location.pathname+'?tree=${encodeURIComponent(t.id)}'">
+      <span class="mi">🎄</span><div><b>${esc(t.owner||'我')}的圣诞树</b><i>编号 ${esc(t.id)}</i></div></div>`).join('')}
+    <div class="btns"><button class="b-cancel" onclick="closeSheet()">关闭</button></div>`);
 }
 
 
@@ -530,7 +550,7 @@ function buildPoster(){
   g.fillText('「'+title+'」',cx,740);
   g.fillStyle='#ffd98a';
   g.font='600 22px "PingFang SC","Microsoft YaHei",sans-serif';
-  g.fillText('主人的圣诞树 · '+owner,cx,782);
+  g.fillText('主人 · '+owner+' ｜ 扫码来挂祝福',cx,782);
   // 倒计时
   const end=new Date(CFG.UNLOCK).getTime(), now=Date.now();
   const days=Math.max(0,Math.ceil((end-now)/86400000));
@@ -556,7 +576,7 @@ function buildPoster(){
   return cv;
 }
 function openPoster(){
-  if(!treeId){ toast('先种一棵树，再生成你的专属海报'); return; }
+  if(!treeId){ toast('先种一棵树，就能生成带二维码的海报啦'); return; }
   if(!tree){ toast('树还在加载中，稍等一下'); return; }
   const cv=buildPoster();
   const data=cv.toDataURL('image/png');
@@ -611,8 +631,13 @@ async function init(){
     tick();
     orns=await DB.getOrns(treeId);
     renderOrns();
-    btn.textContent='🎁 我来挂个祝福';
-    btn.onclick=blessSheet;
+    if(hasBlessed(treeId)){
+      btn.textContent='✅ 你已经挂过祝福啦';
+      btn.onclick=()=>toast('每人只能挂一份祝福哦');
+    }else{
+      btn.textContent='🎁 我来挂个祝福';
+      btn.onclick=blessSheet;
+    }
     hint.textContent='这是「'+(tree?esc(tree.title):'朋友')+'」的圣诞树 · 共 '+orns.length+' 份祝福 · 链接可分享给更多朋友';
   }else{
     // 首页展示示例树
